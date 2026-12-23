@@ -27,17 +27,25 @@ use crate::find_command;
 use crate::run_command;
 
 #[derive(Parser)]
-pub struct CommandCheck;
+pub struct CommandCheck {
+    #[arg(
+        long,
+        value_name = "TRIPLE",
+        help = "Check for the given target triple instead of the host."
+    )]
+    target: Option<String>,
+}
 
 impl CommandCheck {
     pub fn run(self) {
+        let target = self.target.as_deref();
         let features = asyncband_features();
 
-        run_command(make_check_cmd(&[]));
+        run_command(make_check_cmd(target, &[]));
         for feature in features.chunks(1) {
-            run_command(make_check_cmd(feature));
+            run_command(make_check_cmd(target, feature));
         }
-        run_command(make_check_cmd(&features));
+        run_command(make_check_cmd(target, &features));
     }
 }
 
@@ -61,7 +69,7 @@ fn asyncband_features() -> Vec<String> {
     features
 }
 
-fn make_check_cmd(features: &[String]) -> process::Command {
+fn make_check_cmd(target: Option<&str>, features: &[String]) -> process::Command {
     let mut cmd = find_command("cargo");
     cmd.env("RUSTFLAGS", "-Dwarnings");
     cmd.args([
@@ -72,6 +80,9 @@ fn make_check_cmd(features: &[String]) -> process::Command {
         "--all-targets",
         "--no-default-features",
     ]);
+    if let Some(target) = target {
+        cmd.args(["--target", target]);
+    }
     for feature in features {
         cmd.args(["--features", feature]);
     }
